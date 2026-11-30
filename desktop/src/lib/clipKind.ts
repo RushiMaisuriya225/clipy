@@ -14,7 +14,12 @@ export function clipKindLabel(kind: ClipKind, t: DesktopT = englishT): string {
 }
 
 const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
-const CSS_COLOR = /^(?:rgba?|hsla?)\(\s*[\d.%\s,/]+\)$/i;
+// A colour function and its arguments, e.g. rgb(), hsl(), oklch(), color().
+const COLOR_FUNCTION = /^(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(\s*([^()]*?)\s*\)$/i;
+// One channel: a number, percentage, angle, or `none`.
+const COLOR_COMPONENT = /^(?:none|[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?(?:%|deg|grad|rad|turn)?)$/i;
+// The colour space a color() names, e.g. srgb or display-p3.
+const COLOR_SPACE = /^[a-z][a-z0-9-]*$/i;
 const LINK = /^https?:\/\/[^\s]+$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 // A shell command, or text with the punctuation code is made of. Prose has
@@ -31,9 +36,41 @@ export function clipKind(entry: Pick<ClipEntryDto, "text" | "image">): ClipKind 
     if (LINK.test(text)) return "link";
     if (EMAIL.test(text)) return "email";
   }
-  if (CSS_COLOR.test(text)) return "color";
+  if (isCssColorFunction(text)) return "color";
   if (SHELL.test(text) || CODE_MARKS.test(text)) return "code";
   return "text";
+}
+
+// True when text is one CSS colour the window can paint. Covers the CSS Color 4
+// forms (oklch, lab, lch, hwb, color(), an hsl with a deg hue) and rejects
+// near-misses like rgb(1,2) or rgba(,,,) that would leave an empty swatch.
+function isCssColorFunction(text: string): boolean {
+  const match = COLOR_FUNCTION.exec(text);
+  if (!match) return false;
+  const fn = match[1].toLowerCase();
+  const body = match[2];
+  if (!body) return false;
+
+  // Alpha can follow a slash; a second slash is not a colour.
+  const [head, alpha, ...extra] = body.split("/");
+  if (extra.length > 0) return false;
+  const slashAlpha = alpha !== undefined;
+  if (slashAlpha && !COLOR_COMPONENT.test(alpha.trim())) return false;
+
+  // Commas or spaces separate the channels; an empty field is not a value.
+  const fields = head.split(",").map((field) => field.trim());
+  if (fields.some((field) => field === "")) return false;
+  const tokens = fields.flatMap((field) => field.split(/\s+/)).filter(Boolean);
+
+  if (fn === "color") {
+    const [space, ...channels] = tokens;
+    if (!space || !COLOR_SPACE.test(space)) return false;
+    return channels.length >= 1 && channels.every((token) => COLOR_COMPONENT.test(token));
+  }
+
+  // The comma form puts alpha in a 4th channel; the slash form keeps 3.
+  const expected = slashAlpha ? [3] : [3, 4];
+  return expected.includes(tokens.length) && tokens.every((token) => COLOR_COMPONENT.test(token));
 }
 
 /** The CSS colour a "color" item names, or null when it is something else. */
