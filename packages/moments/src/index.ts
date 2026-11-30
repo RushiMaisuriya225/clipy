@@ -110,7 +110,9 @@ function thinEdges<T>(events: readonly T[], edges: number[], budget: number): nu
       kept.push(i);
     } else if ((e.kind === "key_down" || e.kind === "key_up") && typeof code === "number" && CONTROL_KEYCODES.has(code)) {
       kept.push(i);
-      held = e.kind === "key_down" ? held + 1 : 0;
+      // Count the Control keys down, not just whether one is: releasing one of
+      // two still leaves a hold, so a key pressed after it is still a chord.
+      held = e.kind === "key_down" ? held + 1 : Math.max(0, held - 1);
     } else if (e.kind === "key_down" && held > 0 && typeof code === "number" && !isModifierKeycode(code)) {
       kept.push(i);
       if (!openKeys.has(code)) openKeys.set(code, []);

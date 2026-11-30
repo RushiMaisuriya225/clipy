@@ -578,6 +578,25 @@ describe("Control chords when the edges are thinned", () => {
     expect(boundInteractions(events, 5)).toEqual(events.slice(2));
   });
 
+  it("keeps a chord pressed after one of two held Control keys is released", () => {
+    const events: Event[] = [
+      { kind: "key_down", time_ms: 0, key_code: 30 }, // a plain press, droppable
+      { kind: "key_up", time_ms: 1, key_code: 30 },
+      { kind: "key_down", time_ms: 2, key_code: 31 }, // another plain press
+      { kind: "key_up", time_ms: 3, key_code: 31 },
+      { kind: "key_down", time_ms: 4, key_code: CONTROL },
+      { kind: "key_down", time_ms: 5, key_code: 62 }, // the other Control key
+      { kind: "key_up", time_ms: 6, key_code: 62 }, // one Control still held
+      { kind: "key_down", time_ms: 7, key_code: 40 }, // "k": still a chord
+      { kind: "key_up", time_ms: 8, key_code: 40 },
+      { kind: "key_up", time_ms: 9, key_code: CONTROL },
+    ];
+    // The four Control events and the whole chord fill the six places; both
+    // plain pairs drop. The chord is kept only if the second Control's release
+    // did not clear the hold.
+    expect(boundInteractions(events, 6)).toEqual(events.slice(4));
+  });
+
   it("drops a later plain press as a whole pair after an auto-repeated chord", () => {
     // Auto-repeat presses the chord key again with no release between, so
     // only one release follows two presses.
