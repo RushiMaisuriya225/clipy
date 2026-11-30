@@ -86,6 +86,7 @@ export type ModelPreset =
   | "openai"
   | "gemini"
   | "groq"
+  | "aimlapi"
   | "ollama"
   | "lmstudio"
   | "custom";

@@ -85,6 +85,7 @@ describe("presets", () => {
     ["openai", "https://api.openai.com/v1", "gpt-4.1-mini"],
     ["gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.5-flash"],
     ["groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"],
+    ["aimlapi", "https://api.aimlapi.com/v1", "google/gemini-3.1-flash-lite"],
   ];
   it.each(cases)("%s has its base URL and default model", (preset, baseUrl, model) => {
     expect(presetProvider(preset, "k")).toMatchObject({ baseUrl, model, apiKey: "k" });
@@ -93,6 +94,7 @@ describe("presets", () => {
 
   it("sends OpenRouter's attribution headers", () => {
     expect(presetProvider("openrouter", "k").headers).toEqual({ "HTTP-Referer": "https://clipy.online", "X-Title": "Clipy" });
+    expect(presetProvider("aimlapi", "k").headers).toBeUndefined();
     expect(presetProvider("openai", "k").headers).toBeUndefined();
   });
 
@@ -150,6 +152,13 @@ describe("env vars override the file", () => {
     const groq = loadConfig({ ...env, CLIPY_MODEL_PROVIDER: "groq", CLIPY_MODEL_API_KEY: "gsk-env" });
     expect(groq.modelPreset).toBe("groq");
     expect(groq.model).toEqual({ baseUrl: "https://api.groq.com/openai/v1", apiKey: "gsk-env", model: "llama-3.3-70b-versatile" });
+  });
+
+  it("maps the AI/ML API preset to its OpenAI-compatible endpoint and default model", () => {
+    expect(errorOf(() => loadConfig({ ...env, CLIPY_MODEL_PROVIDER: "aimlapi" })).message).toMatch(/AI\/ML API needs an API key/);
+    const aimlapi = loadConfig({ ...env, CLIPY_MODEL_PROVIDER: "aimlapi", CLIPY_MODEL_API_KEY: "aiml-env" });
+    expect(aimlapi.modelPreset).toBe("aimlapi");
+    expect(aimlapi.model).toEqual({ baseUrl: "https://api.aimlapi.com/v1", apiKey: "aiml-env", model: "google/gemini-3.1-flash-lite" });
   });
 
   it("never sends the saved key to another base URL", () => {

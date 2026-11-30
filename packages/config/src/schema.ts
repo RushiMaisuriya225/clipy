@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const MODEL_PRESETS = ["openrouter", "openai", "gemini", "groq", "ollama", "lmstudio", "custom"] as const;
+export const MODEL_PRESETS = ["openrouter", "openai", "gemini", "groq", "aimlapi", "ollama", "lmstudio", "custom"] as const;
 export type ModelPreset = (typeof MODEL_PRESETS)[number];
 
 export const LOCAL_TRANSCRIPTION_MODELS = ["english-fast", "multilingual"] as const;

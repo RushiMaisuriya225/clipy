@@ -8,6 +8,7 @@ export const DEFAULT_MODELS: Partial<Record<ModelPreset, string>> = {
   openai: "gpt-4.1-mini",
   gemini: "gemini-2.5-flash",
   groq: "llama-3.3-70b-versatile",
+  aimlapi: DEFAULT_OPENROUTER_MODEL, // google/gemini-3.1-flash-lite, as the hosted planner uses
 };
 
 /** Presets that run on the user's machine and need no key. */
@@ -18,6 +19,7 @@ const PRESET_NAMES: Record<ModelPreset, string> = {
   openai: "OpenAI",
   gemini: "Gemini",
   groq: "Groq",
+  aimlapi: "AI/ML API",
   ollama: "Ollama",
   lmstudio: "LM Studio",
   custom: "A custom provider",
