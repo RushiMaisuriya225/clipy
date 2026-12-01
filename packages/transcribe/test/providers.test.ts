@@ -139,6 +139,13 @@ describe("openai-compatible", () => {
     expect(r.language).toBeUndefined();
   });
 
+  it("keeps the transcript when language is null", async () => {
+    server = await fakeServer((_req, res) => json(res, { text: "ok", language: null, segments: [{ start: 0, end: 1, text: "ok" }] }));
+    const r = await transcribeOpenAICompatible(await audioInput(2), { baseUrl: server.url, apiKey: KEY, model: "whisper-1" });
+    expect(r.segments).toEqual([{ startMs: 0, endMs: 1000, text: "ok" }]);
+    expect(r.language).toBeUndefined();
+  });
+
   it.runIf(hasFfmpeg)("leaves language out of the transcribe() result when the name is unknown", async () => {
     server = await fakeServer((_req, res) => json(res, { language: "klingon", segments: [{ start: 0, end: 1, text: "ok" }] }));
     const media = join(tempDir(), "tone.wav");
@@ -275,6 +282,20 @@ describe("openai-compatible", () => {
 });
 
 describe("deepgram", () => {
+  it("keeps the transcript when detected_language is null", async () => {
+    server = await fakeServer((_req, res) =>
+      json(res, {
+        results: {
+          channels: [{ detected_language: null, alternatives: [{ transcript: "x" }] }],
+          utterances: [{ start: 0, end: 1, transcript: "ok" }],
+        },
+      }),
+    );
+    const r = await transcribeDeepgram(await audioInput(3), { apiKey: KEY, baseUrl: server.url });
+    expect(r.segments).toEqual([{ startMs: 0, endMs: 1000, text: "ok" }]);
+    expect(r.language).toBeUndefined();
+  });
+
   it.each([undefined, "fr"])("posts the raw WAV with a Token header (language %s) and maps utterances", async (language) => {
     server = await fakeServer((_req, res) =>
       json(res, {
@@ -1062,6 +1083,13 @@ describe("gemini", () => {
     // Pin the default prompt, schema and wire encoding, substituting only the known WAV bytes.
     const expected = JSON.parse(readFileSync(new URL("./fixtures/gemini-request.json", import.meta.url), "utf8"));
     expect(req.body.toString().replace(readFileSync(input.wavPath).toString("base64"), "<WAV>")).toBe(JSON.stringify(expected));
+  });
+
+  it("keeps the transcript when language is null", async () => {
+    server = await fakeServer((_req, res) => json(res, reply({ language: null, segments: [{ start: 0, end: 1, text: "ok" }] })));
+    const r = await transcribeGemini(await audioInput(2), { apiKey: KEY, baseUrl: server.url });
+    expect(r.segments).toEqual([{ startMs: 0, endMs: 1000, text: "ok" }]);
+    expect(r.language).toBeUndefined();
   });
 
   it("chunks long audio, offsets each piece and clamps times to the piece", async () => {
