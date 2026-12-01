@@ -1064,6 +1064,22 @@ describe("gemini", () => {
     expect(req.body.toString().replace(readFileSync(input.wavPath).toString("base64"), "<WAV>")).toBe(JSON.stringify(expected));
   });
 
+  it("ignores a thinking part next to the JSON answer", async () => {
+    const answer = JSON.stringify({ segments: [{ start: 0, end: 1, text: "ok" }] });
+    server = await fakeServer((_req, res) =>
+      json(res, { candidates: [{ content: { parts: [{ text: "Let me transcribe this audio.", thought: true }, { text: answer }] } }] }),
+    );
+    const r = await transcribeGemini(await audioInput(2), { apiKey: KEY, baseUrl: server.url });
+    expect(r.segments).toEqual([{ startMs: 0, endMs: 1000, text: "ok" }]);
+  });
+
+  it("rejects a reply that is only a thinking part", async () => {
+    const jsonLike = JSON.stringify({ segments: [{ start: 0, end: 1, text: "ok" }] });
+    server = await fakeServer((_req, res) => json(res, { candidates: [{ content: { parts: [{ text: jsonLike, thought: true }] } }] }));
+    const err = await transcribeGemini(await audioInput(2), { apiKey: KEY, baseUrl: server.url }).catch((e: Error) => e);
+    expect(String(err)).toContain("the answer had no transcript");
+  });
+
   it("chunks long audio, offsets each piece and clamps times to the piece", async () => {
     let n = 0;
     server = await fakeServer((_req, res) => {

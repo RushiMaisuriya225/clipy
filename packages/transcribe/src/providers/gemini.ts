@@ -61,7 +61,7 @@ export const GeminiTranscript = z.object({
 const Answer = z
   .object({
     candidates: z
-      .array(z.object({ content: z.object({ parts: z.array(z.object({ text: z.string().optional() }).passthrough()).optional() }).passthrough().optional() }).passthrough())
+      .array(z.object({ content: z.object({ parts: z.array(z.object({ text: z.string().optional(), thought: z.boolean().optional() }).passthrough()).optional() }).passthrough().optional() }).passthrough())
       .optional(),
   })
   .passthrough();
@@ -102,7 +102,10 @@ export async function transcribeGemini(
       input.signal,
     );
     const answer = Answer.safeParse(raw);
-    const text = answer.success ? (answer.data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("") : "";
+    // Thinking models return reasoning parts marked thought: true next to the
+    // answer. Read only the answer parts.
+    const parts = answer.success ? (answer.data.candidates?.[0]?.content?.parts ?? []).filter((p) => p.thought !== true) : [];
+    const text = parts.map((p) => p.text ?? "").join("");
     if (!text.trim()) throw new ProviderError(provider, 200, "the answer had no transcript");
     let json: unknown;
     try {
