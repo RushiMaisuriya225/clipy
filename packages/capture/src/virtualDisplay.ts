@@ -11,7 +11,7 @@
  */
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { atExit, trackChild } from "./children.js";
@@ -46,6 +46,16 @@ function freeDisplayNumber(): number {
     if (!existsSync(`/tmp/.X11-unix/X${n}`) && !existsSync(`/tmp/.X${n}-lock`)) return n;
   }
   throw new Error("no free X display number between :90 and :199");
+}
+
+/** The pid the X server wrote to /tmp/.X<n>-lock, or null if it cannot be read. */
+function lockPid(n: number): number | null {
+  try {
+    const pid = Number(readFileSync(`/tmp/.X${n}-lock`, "utf8").trim());
+    return Number.isInteger(pid) && pid > 0 ? pid : null;
+  } catch {
+    return null;
+  }
 }
 
 function gone(child: ChildProcess): boolean {
@@ -153,7 +163,9 @@ export async function startVirtualDisplay(opts: { width?: number; height?: numbe
       removeAuth();
       throw new Error(`Xvfb could not start: ${(spawnError as Error).message}`);
     }
-    if (gone(xvfb) || !existsSync(`/tmp/.X11-unix/X${n}`)) {
+    // The socket can belong to an Xvfb that won the race for this number. Our
+    // server owns the display only when its lock file names our pid.
+    if (gone(xvfb) || !existsSync(`/tmp/.X11-unix/X${n}`) || lockPid(n) !== xvfb.pid) {
       await terminate(xvfb);
       removeAuth();
       continue;

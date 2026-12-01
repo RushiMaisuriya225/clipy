@@ -306,6 +306,19 @@ describe.skipIf(!enabled)("Linux capture on a virtual display", () => {
   it("refuses a display that does not exist", async () => {
     await expect(startCapture({ outPath: join(dir, "nope.mp4"), xDisplay: display.display, source: "display:3" })).rejects.toThrow(/does not exist/);
   });
+
+  it("gives concurrent starts their own live displays", async () => {
+    const displays = await Promise.all(Array.from({ length: 4 }, () => startVirtualDisplay({ width: 640, height: 480 })));
+    try {
+      const names = displays.map((d) => d.display);
+      expect(new Set(names).size).toBe(names.length);
+      const pids = displays.map((d) => d.pid).filter((p): p is number => typeof p === "number");
+      expect(pids).toHaveLength(displays.length);
+      expect(running(pids)).toEqual(pids);
+    } finally {
+      await Promise.all(displays.map((d) => d.stop()));
+    }
+  });
 });
 
 /** Process ids in /proc that are still running (a zombie has exited). */
