@@ -543,6 +543,28 @@ describe("grouping", () => {
     expect(text(["Note", ":", "done", ";", "next"])).toBe("Note: done; next");
   });
 
+  it("keeps a standalone mark with the sentence it closes after a pause", () => {
+    const words = [
+      { start: 1, end: 1.3, text: "Done" },
+      { start: 2.5, end: 2.5, text: "." },
+      { start: 2.6, end: 2.9, text: "Next" },
+    ];
+    expect(groupWordsIntoSegments(words)).toEqual([
+      { start: 1, end: 1.3, text: "Done.", words: [{ start: 1, end: 1.3, text: "Done" }, { start: 2.5, end: 2.5, text: "." }] },
+      { start: 2.6, end: 2.9, text: "Next", words: [{ start: 2.6, end: 2.9, text: "Next" }] },
+    ]);
+  });
+
+  it("keeps a trailing mark at the end of the audio", () => {
+    const words = [
+      { start: 1, end: 1.3, text: "Done" },
+      { start: 2.5, end: 2.5, text: "." },
+    ];
+    expect(groupWordsIntoSegments(words)).toEqual([
+      { start: 1, end: 1.3, text: "Done.", words: [{ start: 1, end: 1.3, text: "Done" }, { start: 2.5, end: 2.5, text: "." }] },
+    ]);
+  });
+
   it("splits segments on speaker changes and preserves speaker labels", () => {
     const words = [
       { start: 0, end: 0.4, text: "Hello", speaker: "A" },

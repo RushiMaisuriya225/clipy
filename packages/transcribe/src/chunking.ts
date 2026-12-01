@@ -402,6 +402,9 @@ export function groupWordsIntoSegments(words: TimedWord[], joiner: WordJoiner = 
   const segs: RelativeSegment[] = [];
   let cur: TimedWord[] = [];
   let curSpeaker: string | undefined;
+  // The end of the segment. A mark attached across a pause does not move it.
+  let segEnd = 0;
+  const hasWord = (text: string) => /[\p{L}\p{N}]/u.test(text);
   const flush = () => {
     if (cur.length === 0) return;
     const words = cur.map((w) => ({ start: w.start, end: Math.max(w.end, w.start), text: w.text.trim() })).filter((w) => w.text);
@@ -419,7 +422,7 @@ export function groupWordsIntoSegments(words: TimedWord[], joiner: WordJoiner = 
     if (text) {
       segs.push({
         start: cur[0].start,
-        end: Math.max(cur[cur.length - 1].end, cur[0].start),
+        end: Math.max(segEnd, cur[0].start),
         text,
         ...(curSpeaker !== undefined ? { speaker: curSpeaker } : {}),
         words,
@@ -427,20 +430,27 @@ export function groupWordsIntoSegments(words: TimedWord[], joiner: WordJoiner = 
     }
     cur = [];
     curSpeaker = undefined;
+    segEnd = 0;
   };
   for (const w of words) {
     if (!w.text.trim()) continue;
     const last = cur[cur.length - 1];
-    if (
-      last &&
+    const boundary =
+      last !== undefined &&
       (w.start - last.end > SEGMENT_GAP_SEC ||
         w.end - cur[0].start > SEGMENT_MAX_SEC ||
-        w.speaker !== curSpeaker)
-    ) {
+        w.speaker !== curSpeaker);
+    // A standalone punctuation mark closes the sentence before it rather than
+    // opening the next one across the pause.
+    if (boundary && !hasWord(w.text)) {
+      cur.push(w);
       flush();
+      continue;
     }
+    if (boundary) flush();
     curSpeaker = w.speaker;
     cur.push(w);
+    segEnd = Math.max(segEnd, w.end);
     if (SENTENCE_END.test(w.text.trim()) && w.end - cur[0].start >= 3) flush();
   }
   flush();
