@@ -33,8 +33,20 @@ describe("buildFfmpegArgs", () => {
       "-map", "0:v:0",
       "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p",
       "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-g", "60",
+      "-r", "30", "-video_track_timescale", "30000",
       "-flush_packets", "1", "-movflags", "+frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", "/tmp/out.mp4",
     ]);
+  });
+
+  it("pins a constant frame rate and timescale so segments join (#845)", () => {
+    const args = buildFfmpegArgs({ ...base, fps: 24, video: { backend: "x11grab", xDisplay: ":0" } });
+    // -r forces CFR and -video_track_timescale fixes the MP4 time base, both
+    // after the encoder and before the muxer flags.
+    expect(after(args, "-r")).toBe("24");
+    expect(after(args, "-video_track_timescale")).toBe("24000");
+    const r = args.indexOf("-r");
+    expect(args.indexOf("-c:v")).toBeLessThan(r);
+    expect(r).toBeLessThan(args.indexOf("-movflags"));
   });
 
   it("crops one monitor of an X screen, at even sizes", () => {

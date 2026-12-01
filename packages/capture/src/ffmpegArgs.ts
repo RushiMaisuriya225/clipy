@@ -266,6 +266,10 @@ export function buildFfmpegArgs(plan: CapturePlan): string[] {
   if (audioMap) args.push("-map", audioMap);
   args.push("-vf", videoFilter(plan.video.backend));
   args.push(...encoderArgs(plan.encoder, plan.fps, plan.quality));
+  // Pin the output frame rate and MP4 timescale so every segment of a session
+  // shares them. Without this a grabber can emit one segment at 29.97 and the
+  // concat on stop fails with a non monotonic DTS error.
+  args.push("-r", String(plan.fps), "-video_track_timescale", String(plan.fps * 1000));
   if (audioMap) args.push("-c:a", "aac", "-b:a", "128k", "-ac", "2");
   if (plan.maxSeconds !== undefined && plan.maxSeconds > 0) args.push("-t", String(plan.maxSeconds));
   // A still screen compresses to almost nothing, so without flushing the
